@@ -61,6 +61,30 @@ def select_students(path=DEFAULT_PATH, group=None):
         return [dict(row) for row in rows]
 
 
+def delete_student(path, student_id):
+    """Удаляет по первичному ключу; возвращает число удалённых записей."""
+    if isinstance(student_id, bool) or not isinstance(student_id, int):
+        raise ValueError("id должен быть целым числом.")
+    if not 1 <= student_id <= 2 ** 63 - 1:
+        raise ValueError("id должен быть положительным целым SQLite INTEGER.")
+    with connect(path) as connection:
+        cursor = connection.execute("DELETE FROM students WHERE id = ?", (student_id,))
+        return cursor.rowcount
+
+
+def demonstrate_delete(path):
+    """Удаляет только отдельную демонстрационную запись с новым id."""
+    with connect(path) as connection:
+        cursor = connection.execute(
+            "INSERT INTO students (name, group_name) VALUES (?, ?)",
+            ("Временная запись для DELETE", "DEMO"),
+        )
+        student_id = cursor.lastrowid
+    deleted = delete_student(path, student_id)
+    missing = delete_student(path, student_id)
+    return deleted, missing
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database", type=Path, default=DEFAULT_PATH)
@@ -73,6 +97,10 @@ def main():
     print("Таблица students создана; учебных записей:", count)
     print("SELECT всех студентов:", select_students(args.database))
     print("SELECT группы 221341:", select_students(args.database, "221341"))
+    deleted, missing = demonstrate_delete(args.database)
+    print("DELETE временной записи:", deleted)
+    print("Повторный DELETE того же id:", missing)
+    print("Остались исходные студенты:", len(select_students(args.database)))
 
 
 if __name__ == "__main__":
