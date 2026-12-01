@@ -46,6 +46,21 @@ def seed_students(path=DEFAULT_PATH):
         )
 
 
+def select_students(path=DEFAULT_PATH, group=None):
+    """Выбирает все записи или записи группы с параметром запроса."""
+    with connect(path) as connection:
+        if group is None:
+            rows = connection.execute(
+                "SELECT id, name, group_name FROM students ORDER BY id"
+            )
+        else:
+            rows = connection.execute(
+                "SELECT id, name, group_name FROM students "
+                "WHERE group_name = ? ORDER BY id", (group,)
+            )
+        return [dict(row) for row in rows]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database", type=Path, default=DEFAULT_PATH)
@@ -56,6 +71,8 @@ def main():
         count = connection.execute("SELECT count(*) FROM students").fetchone()[0]
     print("БД:", args.database)
     print("Таблица students создана; учебных записей:", count)
+    print("SELECT всех студентов:", select_students(args.database))
+    print("SELECT группы 221341:", select_students(args.database, "221341"))
 
 
 if __name__ == "__main__":
